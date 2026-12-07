@@ -156,3 +156,11 @@ function scCheckHint(g) {
   const r = scRules(g).find(it => it.a && /봇 교체/.test(it.a));
   return r ? `${scCode(g)} · ${r.p}` : "";
 }
+
+/* (v83) 선택 규칙 8 새 봇 활성화 (시나리오 3 책자 1쪽): 1인 게임에서 어느 시나리오든 켤 수 있다.
+   시나리오가 이 규칙을 지시하면(규칙 문구에 ‘선택 규칙 8’) 기본으로 켜진다. g.opt8 이 true/false 면 그 값을 따른다. */
+const opt8Scen = g => (SC_RULES[scCode(g)] || []).some(r => (!r.v || r.v.includes(scVariant(g))) && /선택 규칙 8/.test(r.t));
+const opt8On = g => !!g && g.humanPlayersNum === 1 && (typeof g.opt8 === "boolean" ? g.opt8 : opt8Scen(g));
+/* 시나리오가 정한 교체 후보 (없으면 빈 배열: 플레이어가 고름) */
+const opt8Cands = (g, nation) => { const c = SC_REPLACE[scCode(g)]; return c ? (c.to[nation] || c.to["*"] || []) : []; };
+const opt8Pres = age => Math.max(0, (5 - age) * 2);

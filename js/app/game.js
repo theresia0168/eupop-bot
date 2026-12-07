@@ -134,7 +134,7 @@ function rotatedOrder(g) {
 function projectGame() {
   const g = state.game;
   const p = {};
-  ["name", "age", "round", "papalController", "emperor", "IA", "lastTurn", "actionPhaseEnd", "passedHumansNum", "humanPlayersNum", "inactiveHRE", "inactivePapalCuria", "inactiveMilestones", "empRealm", "hreRel", "opt19", "empNpr"].forEach(k => { p[k] = g[k]; });
+  ["name", "age", "round", "papalController", "emperor", "IA", "lastTurn", "actionPhaseEnd", "passedHumansNum", "humanPlayersNum", "inactiveHRE", "inactivePapalCuria", "inactiveMilestones", "empRealm", "hreRel", "opt19", "empNpr", "opt8"].forEach(k => { p[k] = g[k]; });
   if (g.kr) p.kr = g.kr;
   p.wars = (g.wars || []).map(w => w.slice());
   p.truces = (g.truces || []).map(t => ({ v: t.v.slice(), at: t.at }));
@@ -713,7 +713,7 @@ function commitFlow() {
   if (!f || !f.result) return;
   if (f.kind === "human" && f.flags.hact) f.title = `${f.who} — ${f.flags.hact.label}`;
   pushHistory(f.title);
-  const wasLast = !!g.lastTurn;
+  const wasLast = !!g.lastTurn, age0 = g.age;
   const wasAllEv = allEventsDone(g), wasAllBots = allBotsEvent(g);
   f.ledger.forEach(e => applyEntry(g, e));
   if (f.kind === "unpicked") g.unpickedDone = true;
@@ -764,6 +764,7 @@ function commitFlow() {
     const sp = g.startPlayer || "";
     const spName = sp.startsWith("bot:") ? `${natName(g.botPlayers.find(b => botId(b.nation) === sp) || { nation: sp.slice(4) })}봇` : (hnamesOf(g)[+sp.slice(6)] || "");
     toast(`${title}: 적용했습니다. ${AGE_KO[g.age - 1]} ${g.round}라운드 선 플레이어: ${spName}`, 6000);
+    if (f.flags.opt8Bot && g.botPlayers.some(b => b.nation === f.flags.opt8Bot)) replaceBotSheet(f.flags.opt8Bot, { rule8: true, age: age0 });
     return;
   }
   const finalText = finalRes === "event" ? ` ${finalWho}은(는) 아직 이벤트를 하지 않아 이벤트 차례가 1번 더 남았습니다.` : finalRes === "done" ? ` ${finalWho}의 마지막 차례가 끝났습니다(패스한 것으로 봄).` : "";
@@ -912,11 +913,15 @@ function renderGameView() {
       <select class="input" id="gsEmp" ${pg.inactiveHRE ? "disabled" : ""}>${roleOptionsFor(pg, pg.emperor)}</select></label>
     <div class="field"><span class="label" id="gsIALbl">제국 권위</span><div class="stepper" id="gsIA" aria-labelledby="gsIALbl"></div></div>
     ${pg.inactiveHRE ? "" : `<div class="field"><span class="label">황제 선출</span><button type="button" class="btn" id="gsElect">황제 선출 진행</button><span class="small muted">${pg.emperor === "Human" ? "인간 황제: 기본 규칙(규칙서 45쪽)" : r19On(pg) ? "NPR·봇 황제: 선택 규칙 19 사용 중" : "NPR·봇 황제: 기본 규칙으로는 선출 없음"}</span></div>`}
+    ${g.humanPlayersNum === 1 ? `<div class="field"><span class="label" id="gsOpt8Lbl">선택 규칙 8 새 봇 활성화</span>
+      <div class="seg" role="radiogroup" aria-labelledby="gsOpt8Lbl" id="gsOpt8">${[[true, "사용"], [false, "사용 안 함"]].map(([v, l]) => `<button type="button" role="radio" aria-checked="${opt8On(pg) === v}" data-v="${v}">${l}</button>`).join("")}</div>
+      <span class="small muted">1인 게임: 라운드 종료 때 내 기본 조세 수입이 앞선(추월한) 봇을 새 봇으로 바꿉니다(시나리오 3 책자 1쪽).${opt8Scen(pg) ? " 이 시나리오가 지시하는 규칙입니다." : ""}</span></div>` : ""}
     ${g.kr && Array.isArray(g.kr.order) ? `<label class="field" for="gsStart"><span class="label">선 플레이어</span>
       <select class="input" id="gsStart">${g.kr.order.map(r => `<option value="${esc(r)}" ${r === pg.startPlayer ? "selected" : ""}>${esc(r.startsWith("bot:") ? natName(g.botPlayers.find(b => botId(b.nation) === r) || { nation: r.slice(4) }) + "봇" : (hnamesOf(g)[+r.slice(6)] || "인간 플레이어"))}</option>`).join("")}</select></label>` : ""}
     ${!pg.lastTurn && curId ? `<label class="field" for="gsTurn"><span class="label">지금 차례 고치기</span>
       <select class="input" id="gsTurn">${rotatedOrder(pg).filter(r => !rolePassed(pg, r)).map(r => `<option value="${esc(r)}" ${r === curId ? "selected" : ""}>${esc(roleLabel(r))}</option>`).join("")}</select></label>` : ""}`;
   if ($("gsTurn")) $("gsTurn").onchange = (e) => { if (!F()) pushHistory(`지금 차례 → ${roleLabel(e.target.value)}`); editGame({ k: "turnPtr", op: "set", v: e.target.value }); };
+  if ($("gsOpt8")) $("gsOpt8").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { const v = b.dataset.v === "true"; if (opt8On(g) === v) return; pushHistory(`선택 규칙 8 ${v ? "사용" : "사용 안 함"}`); g.opt8 = v; persist(); renderGameView(); renderFlow(); }));
   if ($("gsStart")) $("gsStart").onchange = (e) => editGame({ k: "startPlayer", op: "set", v: e.target.value });
   $("gsPapal").onchange = (e) => editGame({ k: "papalController", op: "set", v: e.target.value });
   $("gsEmp").onchange = (e) => editGame({ k: "emperor", op: "set", v: e.target.value });
@@ -1513,7 +1518,7 @@ function scRulesHTML(g, open) {
 }
 
 /* ---------- 봇 교체 (시나리오 규칙 · 선택 규칙 8) ---------- */
-function replaceBotSheet(nation) {
+function replaceBotSheet(nation, o = {}) {
   const g = state.game;
   if (F()) { toast("진행 중인 행동을 먼저 마치세요."); return; }
   const old = g.botPlayers.find(b => b.nation === nation);
@@ -1525,11 +1530,14 @@ function replaceBotSheet(nation) {
   const sugg = (cfg.to[nation] || cfg.to["*"] || []).filter(n => NATIONS[n] && !used.has(n));
   const rest = Object.keys(NATIONS).filter(n => !used.has(n) && !sugg.includes(n)).sort((a, b) => (NAME_KO[a] || a).localeCompare(NAME_KO[b] || b, "ko"));
   const d = DIFF_BY[old.difficulty] || DIFF_BY.Normal;
-  const presets = [["base", "기본 준비", 9], ["keep", "기존 유지", old.bpLeft], ["rule8", "선택 규칙 8", d.income + g.age]];
+  /* (v83) 선택 규칙 8로 교체: 라운드 종료 흐름에서 열거나, 이 규칙을 쓰는 1인 게임에서 직접 열 때 */
+  const r8Avail = !!o.rule8 || opt8On(g), rule8 = o.rule8 !== undefined ? !!o.rule8 : opt8On(g);
+  const r8Age = o.age || g.age, r8Pres = opt8Pres(r8Age), oldPres = (g.pres || {})[botId(nation)] || 0;
+  const presets = [["base", "기본 준비", 9], ["keep", "기존 유지", old.bpLeft], ["rule8", "선택 규칙 8", d.income + r8Age]];
   if (typeof cfg.bp === "number") presets.push(["fixed", "시나리오", cfg.bp]);
-  let preset = typeof cfg.bp === "number" ? "fixed" : cfg.bp;
+  let preset = rule8 ? "rule8" : typeof cfg.bp === "number" ? "fixed" : cfg.bp;
   let bp = presets.find(p => p[0] === preset)[2];
-  let army = !!cfg.army;
+  let army = rule8 ? false : !!cfg.army;
   const oldName = natName(old) + "봇";
   const oldId = botId(nation);
   const xg = { botName: n => { const bb = g.botPlayers.find(o => o.nation === n); return bb ? natName(bb) + "봇" : (NAME_KO[n] || n); }, humans: humanNames(g) };
@@ -1537,6 +1545,7 @@ function replaceBotSheet(nation) {
   openSheet(inner => {
     inner.insertAdjacentHTML("beforeend", `<h2 id="sheetTitle">${esc(oldName)} 교체</h2>
       <p class="small muted">${scCfg && scCheckHint(g) ? `${esc(scCheckHint(g))}의 규칙` : "1인&봇 규칙서 6쪽 ‘봇 국가 교체하기’(완전 합병 등) 또는 선택 규칙 8(시나리오 3 책자 1쪽)"}에 따라 이 봇을 새 봇으로 바꿉니다. 차례 순서 자리는 그대로 이어받습니다. 새 봇은 이전 봇의 위신·발상·완료한 목표를 이어받습니다.</p>
+      ${r8Avail ? `<div class="field"><span class="label" id="rpRuleLbl">교체 규칙</span><div class="seg" role="radiogroup" aria-labelledby="rpRuleLbl" id="rpRule">${[[true, "선택 규칙 8 (추월)"], [false, "일반 교체"]].map(([v, l]) => `<button type="button" role="radio" aria-checked="${rule8 === v}" data-v="${v}">${l}</button>`).join("")}</div></div>` : ""}
       <label class="field" for="rpNation"><span class="label">새 봇 국가</span>
         <select class="input" id="rpNation">${sugg.length ? `<optgroup label="시나리오 후보">${sugg.map(n => `<option value="${esc(n)}">${esc(NAME_KO[n] || n)}</option>`).join("")}</optgroup>` : ""}<optgroup label="${sugg.length ? "그 밖의 국가" : "국가"}">${rest.map(n => `<option value="${esc(n)}">${esc(NAME_KO[n] || n)}</option>`).join("")}</optgroup></select></label>
       <div class="field"><span class="label" id="rpBpLbl">시작 가용 봇 파워</span>
@@ -1548,11 +1557,21 @@ function replaceBotSheet(nation) {
         <p class="small muted" id="rpArmyNote"></p></div>
       <div class="rulebox"><b>앱이 바꾸는 것</b><ul>
         <li>국가·색·국교·봇 덱(${esc(AGE_KO[g.age - 1])} 기준)을 새 국가로 바꿉니다. 영향력은 새 국가 기본값, 추기경·개척자·식민지 영유권은 0으로 시작합니다.</li>
-        <li>발상(행정 ${old.adminIdeas}·외교 ${old.diploIdeas}·군사 ${old.milIdeas}${old.QFTNW ? ", 신대륙 탐험" : ""})과 난이도는 이어받습니다. 위신은 앱이 추적하지 않습니다.</li>
+        <li>발상(행정 ${old.adminIdeas}·외교 ${old.diploIdeas}·군사 ${old.milIdeas}${old.QFTNW ? ", 신대륙 탐험" : ""})과 난이도는 이어받습니다.${rule8 ? "" : " 위신 기록은 새 봇으로 옮기지 않습니다."}</li>
         <li>${lost.length ? `${esc(oldName)}의 기록 ${esc(lost.join(", "))}을(를) 지웁니다.` : "지울 전쟁·휴전 기록이 없습니다."} 새 봇 국가가 이미 플레이어 국가와 전쟁 중이면 교체 뒤 상태판에서 다시 추가하세요.</li>
         ${g.emperor === nation || g.papalController === nation ? `<li>${esc(oldName)}이 맡던 ${[g.emperor === nation ? "황제" : "", g.papalController === nation ? "교황청 통제자" : ""].filter(Boolean).join("·")}는 비플레이어 국가로 바꿉니다. 실제 상황에 맞게 상태판에서 고치세요.</li>` : ""}
         <li>추가 봇 파워 수입은 0으로 시작합니다. 교황 통제자 보너스 등은 세부 상태에서 조정하세요.</li>
-      </ul></div>`);
+        ${rule8 ? `<li><b>선택 규칙 8 위신:</b> 인간 플레이어가 위신 ${r8Pres}(= (5 − ${r8Age}) × 2)을 얻고, 새 봇은 ${esc(oldName)}의 위신 ${oldPres}보다 10 많은 ${oldPres + 10}으로 시작합니다.</li>` : ""}
+      </ul></div>
+      ${rule8 ? `<div class="rulebox"><b>보드에서 직접 할 일 (선택 규칙 8)</b><ul>
+        <li>${esc(oldName)}의 도시는 보드에 그대로 두고(합병된 것 제외), 이제부터 NPR 소유로 취급합니다.</li>
+        <li>새 봇은 ${r8Age <= 2 ? "1444 준비 카드" : "시나리오가 1618 면을 쓰면 1618 준비 카드, 아니면 1444 준비 카드"}대로 놓습니다. 다른 플레이어 국가가 소유했거나 종속국인 지방에는 놓지 않고, 플레이어 국가가 점령한 지방에는 점령국 도시 아래에 놓습니다.</li>
+        <li>새 봇 국가가 역동적 NPR이었다면 그 국가의 역동적 NPR 토큰을 모두 새 봇 도시로 바꿉니다(크기 맞춤).</li>
+        <li>새 봇 국가와 플레이어 국가 사이의 동맹을 모두 없앱니다. 이미 전쟁 중이면 전쟁은 계속됩니다.</li>
+        <li>봇 항구에 인접한 비적대 해상 구역마다 함선 1척을 놓습니다.</li>
+        <li>앞으로의 이벤트 중 ${esc(oldName)} 관련 카드를 새 봇 카드로 바꿉니다(예: 오스트리아봇 → 모스크바봇이면 101-2 → 105-2, 201-1 → 205-1).</li>
+      </ul></div>` : ""}`);
+    if ($("rpRule")) $("rpRule").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { const v = b.dataset.v === "true"; if (v === rule8) return; closeSheet(); replaceBotSheet(nation, { ...o, rule8: v }); }));
     const paint = () => {
       const pr = $("rpPreset");
       pr.innerHTML = presets.map(([k, l, v]) => `<button type="button" role="radio" aria-checked="${preset === k}" data-k="${k}">${esc(l)} · ${v}</button>`).join("");
@@ -1571,10 +1590,15 @@ function replaceBotSheet(nation) {
         const to = $("rpNation").value;
         if (!to) return;
         closeSheet();
-        pushHistory(`${oldName} → ${NAME_KO[to] || to}봇 교체`);
+        pushHistory(`${oldName} → ${NAME_KO[to] || to}봇 교체${rule8 ? " (선택 규칙 8)" : ""}`);
         replaceBot(state.game, nation, to, bp, army);
+        if (rule8) {
+          const gg = state.game; gg.pres = gg.pres || {};
+          gg.pres[botId(to)] = oldPres + 10;
+          if (r8Pres) gg.pres["human:0"] = (gg.pres["human:0"] || 0) + r8Pres;
+        }
         persist(); renderGameView();
-        toast(`${oldName}을(를) ${NAME_KO[to] || to}봇으로 바꿨습니다. 새 준비 카드대로 지도를 맞추세요.`);
+        toast(`${oldName}을(를) ${NAME_KO[to] || to}봇으로 바꿨습니다.${rule8 ? ` 인간 플레이어 위신 +${r8Pres}, 새 봇 위신 ${oldPres + 10}.` : ""} 새 준비 카드대로 지도를 맞추세요.`, rule8 ? 7000 : undefined);
       } }
     ]);
   });

@@ -1165,9 +1165,17 @@ chart("round", "라운드 종료 절차", "2–3", "a0", {
   papal: SRC("1인&봇 규칙서 3쪽", DO(x => curiaOn(x.g) ? cuRoundText(x) : `${x.isBot(x.g.papalController)
     ? `${x.botName(x.g.papalController)}은 교황 통제자로서 봇 파워 1을 얻는다(수입에 포함됨). ${scNoSolePapalPrestige(x.g) ? "이 시나리오에서는 단독 교황 통제자에게 주어지는 위신이 없다." : "단독 교황 통제자라면 가톨릭 플레이어 국가 수 − 1만큼 위신을 더 얻는다(최대 3)."}`
     : "교황 통제자인 봇이 없다."} 활성 권력 투쟁과 십자군의 위신은 봇도 평소처럼 계산한다.`, "scRep", { fx: x => curiaOn(x.g) && cuSole(x.g) && !scNoSolePapalPrestige(x.g) && cuSolePres(x.g) ? [fx.pres(cuSole(x.g), cuSolePres(x.g))] : [] })),
-  scRep: SRC("시나리오 책자", DO(x => `시나리오 규칙 확인 — ${scCheckText(x.g, "round")} 해당한다면 라운드 종료를 적용한 뒤 봇 카드 ‘세부 상태’의 ‘봇 교체’로 바꾸세요.`, "p5", {
-    skip: x => !scCheckText(x.g, "round"), hint: x => scCheckHint(x.g)
+  scRep: SRC("시나리오 책자", DO(x => `시나리오 규칙 확인 — ${scCheckText(x.g, "round")} 해당한다면 라운드 종료를 적용한 뒤 봇 카드 ‘세부 상태’의 ‘봇 교체’로 바꾸세요.`, "opt8q", {
+    skip: x => !scCheckText(x.g, "round") || (opt8On(x.g) && opt8Scen(x.g)), skipTo: "opt8q", hint: x => scCheckHint(x.g)
   })),
+  /* (v83) 선택 규칙 8 새 봇 활성화 — 라운드 종료 때 추월된 봇 확인 (시나리오 3 책자 1쪽) */
+  opt8q: SRC("시나리오 3 책자 1쪽 · 선택 규칙 8", Q(x => `선택 규칙 8 — 내 기본 조세 수입이 활성 봇 중 하나의 기본 조세 수입보다 높고(그 봇이 추월됨), 추월된 봇보다 기본 조세 수입이 높은 교체 후보 국가가 있는가?`, "opt8who", "p5", {
+    skip: x => !opt8On(x.g), skipTo: "p5",
+    hint: x => { const emp = !x.g.inactiveHRE && x.isBot(x.g.emperor) ? ` 황제인 ${x.botName(x.g.emperor)}은 기본 조세 수입에 제국 권위 × 2(= ${2 * (x.g.IA || 0)})를 더해 비교합니다.` : "";
+      const sc = opt8Scen(x.g) && scCheckText(x.g, "round") ? ` 시나리오 지시: ${scCheckText(x.g, "round")}` : "";
+      return `후보는 시나리오에 정해져 있거나 플레이어가 고릅니다.${emp}${sc}`; }
+  })),
+  opt8who: SRC("시나리오 3 책자 1쪽 · 선택 규칙 8", { t: "pickBot", text: "추월되어 새 봇으로 교체할 봇을 고른다. 라운드 종료를 적용하면 그 봇의 교체 창이 선택 규칙 8 설정으로 열린다(추월된 봇이 더 있으면 봇 카드 ‘세부 상태’의 ‘봇 교체’에서 같은 방식으로 바꾼다).", next: "p5", store: "opt8Bot", none: "p5", noneLabel: "교체하지 않음" }),
   /* 5페이즈 순서: 규칙서 10쪽 4.5, 1인&봇 규칙서 3쪽 */
   p5: SRC("1인&봇 규칙서 3쪽", DO(x => `5페이즈 정리 — 인력 관리처 갱신: 봇의 인력을 도시 트랙에 맞게 갱신한다(최소 3, 줄어들면 인력 관리처의 유닛부터 공급처로).${!x.g.inactiveHRE && x.isBot(x.g.emperor) ? ` 봇 황제(${x.botName(x.g.emperor)})는 인력에 제국 권위(${x.g.IA})를 더한다.` : ""}`, "colon", {
     fx: x => x.bots.filter(b => !b.availableManpower).map(b => fx.set("availableManpower", true, b.nation))
